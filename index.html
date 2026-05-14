@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>保安組條陳自動化生成器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap');
+        body { font-family: 'Noto Sans TC', sans-serif; }
+        .preview-box { font-family: 'Courier New', Courier, monospace; }
+        input, select, textarea { font-size: 16px !important; } /* 防止 iOS 自動放大 */
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen pb-20">
+
+    <!-- 導覽列 -->
+    <nav class="bg-blue-800 text-white p-4 sticky top-0 z-10 shadow-md">
+        <div class="max-w-xl mx-auto flex justify-between items-center">
+            <h1 class="text-lg font-bold">保安組條陳生成器</h1>
+            <div class="text-xs opacity-80">v2.0 手機版</div>
+        </div>
+    </nav>
+
+    <main class="max-w-xl mx-auto p-4 space-y-4">
+        
+        <!-- 類型切換 -->
+        <div class="flex bg-white rounded-lg p-1 shadow-sm border border-slate-200">
+            <button onclick="switchTab('daily')" id="tab-daily" class="flex-1 py-2 rounded-md text-sm font-bold transition-all bg-blue-600 text-white">每日結報</button>
+            <button onclick="switchTab('project')" id="tab-project" class="flex-1 py-2 rounded-md text-sm font-bold transition-all text-slate-600">專案/案件</button>
+        </div>
+
+        <!-- 基本資訊區 -->
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+            <h2 class="font-bold text-slate-800 border-l-4 border-blue-600 pl-2">基本資訊</h2>
+            <div class="grid grid-cols-2 gap-3">
+                <div class="col-span-2">
+                    <label class="text-xs text-slate-500">撰寫人職名 (例如：王炳睿)</label>
+                    <input type="text" id="author" oninput="update()" placeholder="填入姓名" class="w-full border border-slate-300 rounded-lg p-2 mt-1">
+                </div>
+                <div>
+                    <label class="text-xs text-slate-500">本日日期(號)</label>
+                    <input type="number" id="today-date" oninput="update()" class="w-full border border-slate-300 rounded-lg p-2 mt-1">
+                </div>
+                <div>
+                    <label class="text-xs text-slate-500">明日日期(號)</label>
+                    <input type="number" id="tomorrow-date" oninput="update()" class="w-full border border-slate-300 rounded-lg p-2 mt-1">
+                </div>
+            </div>
+        </div>
+
+        <!-- 內容填寫區 - 每日結報 -->
+        <div id="section-daily" class="space-y-4">
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+                <h2 class="font-bold text-slate-800 border-l-4 border-blue-600 pl-2">結報數據</h2>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="text-xs text-slate-500">本日總場次</label>
+                        <input type="number" id="daily-today-count" oninput="update()" placeholder="場次數" class="w-full border border-slate-300 rounded-lg p-2 mt-1">
+                    </div>
+                    <div>
+                        <label class="text-xs text-slate-500">明日總場次</label>
+                        <input type="number" id="daily-tomorrow-count" oninput="update()" placeholder="場次數" class="w-full border border-slate-300 rounded-lg p-2 mt-1">
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <input type="checkbox" id="has-important" onchange="toggleImportant(); update()" class="w-5 h-5">
+                    <label for="has-important" class="text-sm font-medium">包含重要場次</label>
+                </div>
+            </div>
+
+            <!-- 重要場次動態列表 -->
+            <div id="important-list" class="hidden space-y-4">
+                <!-- 範本會插入在此 -->
+            </div>
+            
+            <button id="btn-add-event" onclick="addEvent()" class="hidden w-full py-3 border-2 border-dashed border-blue-300 text-blue-600 rounded-xl font-bold bg-blue-50">+ 新增重要場次</button>
+        </div>
+
+        <!-- 內容填寫區 - 專案報告 -->
+        <div id="section-project" class="hidden space-y-4">
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+                <h2 class="font-bold text-slate-800 border-l-4 border-blue-600 pl-2">專案詳情</h2>
+                <div class="grid grid-cols-2 gap-3">
+                    <input type="text" id="project-name" oninput="update()" placeholder="專案名稱" class="w-full border border-slate-300 rounded-lg p-2">
+                    <select id="project-stage" onchange="update()" class="w-full border border-slate-300 rounded-lg p-2">
+                        <option>初報</option><option>續報</option><option>結報</option>
+                    </select>
+                </div>
+                <textarea id="project-summary" oninput="update()" rows="3" placeholder="案情摘要 (公式：團體+時間+地點+性質+人數)" class="w-full border border-slate-300 rounded-lg p-2 text-sm"></textarea>
+                
+                <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-2">
+                    <div class="text-xs font-bold text-blue-800">勤務部署</div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="text" id="p-unit" oninput="update()" placeholder="責任分局" class="text-sm border p-2 rounded">
+                        <input type="text" id="p-commander" oninput="update()" placeholder="現場指揮官" class="text-sm border p-2 rounded">
+                        <input type="text" id="p-sectors" oninput="update()" placeholder="分區數" class="text-sm border p-2 rounded">
+                        <input type="text" id="p-police" oninput="update()" placeholder="警力數" class="text-sm border p-2 rounded">
+                    </div>
+                </div>
+
+                <div class="space-y-2">
+                    <div class="text-xs font-bold text-blue-800">現場狀況 (分點)</div>
+                    <div id="sit-list" class="space-y-2">
+                        <input type="text" oninput="update()" class="sit-item w-full border border-slate-300 rounded-lg p-2 text-sm" placeholder="狀況(一)...">
+                    </div>
+                    <button onclick="addSit()" class="text-blue-600 text-xs font-bold">+ 新增狀況點</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 預覽區 -->
+        <div class="bg-slate-900 rounded-2xl shadow-xl overflow-hidden mt-6">
+            <div class="bg-slate-800 px-5 py-3 flex justify-between items-center">
+                <span class="text-slate-400 text-xs font-mono">條陳文字預覽</span>
+                <button onclick="copyContent()" class="bg-blue-600 hover:bg-blue-500 text-white text-xs px-4 py-1.5 rounded-full font-bold transition shadow-lg active:scale-95">
+                    一鍵複製
+                </button>
+            </div>
+            <div class="p-6">
+                <div id="preview" class="preview-box text-slate-100 text-sm leading-relaxed whitespace-pre-wrap min-h-[200px]">請開始填寫...</div>
+            </div>
+        </div>
+
+        <p class="text-center text-slate-400 text-[10px] pb-10">
+            請注意：本工具自動鎖定「敬陳」與標準公式。<br>
+            © 保安組條陳規範輔助工具
+        </p>
+    </main>
+
+    <script>
+        let currentTab = 'daily';
+        let eventCount = 0;
+
+        // 初始化日期
+        window.onload = () => {
+            const today = new Date();
+            document.getElementById('today-date').value = today.getDate();
+            const tomorrow = new Date(today);
+            tomorrow.setDate(today.getDate() + 1);
+            document.getElementById('tomorrow-date').value = tomorrow.getDate();
+            addEvent(); // 預設新增一個重要場次欄位
+            update();
+        };
+
+        function switchTab(tab) {
+            currentTab = tab;
+            const btnDaily = document.getElementById('tab-daily');
+            const btnProject = document.getElementById('tab-project');
+            const secDaily = document.getElementById('section-daily');
+            const secProject = document.getElementById('section-project');
+
+            if(tab === 'daily') {
+                btnDaily.className = "flex-1 py-2 rounded-md text-sm font-bold bg-blue-600 text-white shadow-md transition-all";
+                btnProject.className = "flex-1 py-2 rounded-md text-sm font-bold text-slate-600 transition-all";
+                secDaily.classList.remove('hidden');
+                secProject.classList.add('hidden');
+            } else {
+                btnProject.className = "flex-1 py-2 rounded-md text-sm font-bold bg-blue-600 text-white shadow-md transition-all";
+                btnDaily.className = "flex-1 py-2 rounded-md text-sm font-bold text-slate-600 transition-all";
+                secProject.classList.remove('hidden');
+                secDaily.classList.add('hidden');
+            }
+            update();
+        }
+
+        function toggleImportant() {
+            const hasImp = document.getElementById('has-important').checked;
+            document.getElementById('important-list').classList.toggle('hidden', !hasImp);
+            document.getElementById('btn-add-event').classList.toggle('hidden', !hasImp);
+        }
+
+        function addEvent() {
+            eventCount++;
+            const list = document.getElementById('important-list');
+            const div = document.createElement('div');
+            div.className = "event-item bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-3";
+            div.innerHTML = `
+                <div class="flex justify-between items-center">
+                    <span class="text-xs font-black text-blue-700">場次 #${eventCount}</span>
+                    <button onclick="this.parentElement.parentElement.remove(); update();" class="text-red-500 text-xs">刪除</button>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <input type="text" placeholder="團體名稱" class="e-group border p-2 text-sm rounded w-full" oninput="update()">
+                    <div class="flex gap-1">
+                        <input type="text" placeholder="職銜" class="e-title border p-2 text-sm rounded w-1/3" oninput="update()">
+                        <input type="text" placeholder="負責人" class="e-name border p-2 text-sm rounded w-2/3" oninput="update()">
+                    </div>
+                </div>
+                <input type="text" placeholder="活動訴求 (例如：反對焚化爐)" class="e-purpose border p-2 text-sm rounded w-full" oninput="update()">
+                <div class="grid grid-cols-2 gap-2">
+                    <input type="text" placeholder="時間 (如：0800-1200)" class="e-time border p-2 text-sm rounded w-full" oninput="update()">
+                    <input type="text" placeholder="地點 (如：縣立體育館前)" class="e-loc border p-2 text-sm rounded w-full" oninput="update()">
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <select class="e-type border p-2 text-sm rounded" onchange="update()">
+                        <option>集會</option><option>遊行</option><option>集遊</option><option>記者會</option>
+                    </select>
+                    <input type="number" placeholder="人數" class="e-count border p-2 text-sm rounded w-full" oninput="update()">
+                    <input type="text" placeholder="補充(最高人數/狀況)" class="e-extra border p-2 text-sm rounded w-full" oninput="update()">
+                </div>
+            `;
+            list.appendChild(div);
+            update();
+        }
+
+        function addSit() {
+            const list = document.getElementById('sit-list');
+            const input = document.createElement('input');
+            input.type = "text";
+            input.oninput = update;
+            input.className = "sit-item w-full border border-slate-300 rounded-lg p-2 text-sm";
+            input.placeholder = "狀況點...";
+            list.appendChild(input);
+        }
+
+        function generateEventString(el) {
+            const group = el.querySelector('.e-group').value || '...';
+            const title = el.querySelector('.e-title').value;
+            const name = el.querySelector('.e-name').value || '...';
+            const purpose = el.querySelector('.e-purpose').value || '表達訴求';
+            const time = el.querySelector('.e-time').value || 'X時至X時';
+            const loc = el.querySelector('.e-loc').value || '某地';
+            const type = el.querySelector('.e-type').value;
+            const count = el.querySelector('.e-count').value || '0';
+            const extra = el.querySelector('.e-extra').value;
+
+            let str = `「${group}」${title || ''}${name}等，以${purpose}為由，預計於${time}，假${loc}舉辦${type}活動，預估參加人數約${count}人。`;
+            if(extra) str += `(${extra})`;
+            return str;
+        }
+
+        function update() {
+            const author = document.getElementById('author').value || '[姓名]';
+            const tDate = document.getElementById('today-date').value;
+            const mDate = document.getElementById('tomorrow-date').value;
+            let result = "";
+
+            if(currentTab === 'daily') {
+                const todayCount = document.getElementById('daily-today-count').value || '0';
+                const tmrCount = document.getElementById('daily-tomorrow-count').value || '0';
+                const hasImp = document.getElementById('has-important').checked;
+                
+                result += `保安組報告（結報）：\n\n`;
+                result += `一、本（${tDate}）日全國警察機關防處聚眾活動計${todayCount}場，${hasImp ? `其中較重要場次${document.querySelectorAll('.event-item').length}場` : '無危安顧慮之聚眾活動'}，概況如下：\n`;
+                
+                if(hasImp) {
+                    const events = document.querySelectorAll('.event-item');
+                    events.forEach((el, i) => {
+                        result += `    (${i+1}) ${generateEventString(el)}\n`;
+                    });
+                } else {
+                    result += `    （略）\n`;
+                }
+
+                result += `二、其餘本日較無危安顧慮之聚眾活動，均由轄區警察局自行規劃勤務防處，本組併續掌控。\n\n`;
+                result += `三、明（${mDate}）日全國警察機關防處聚眾活動計${tmrCount}場，尚無其他重要活動情資，本組偕同保防組及各警察機關持續掌握，遇況即時陳報。\n\n`;
+                result += `\t職  ${author}  敬陳`;
+            } else {
+                const pName = document.getElementById('project-name').value || '專案名稱';
+                const pStage = document.getElementById('project-stage').value;
+                const pSum = document.getElementById('project-summary').value || '請填寫案件摘要...';
+                const pUnit = document.getElementById('p-unit').value || '某分局';
+                const pCmd = document.getElementById('p-commander').value || '某某某';
+                const pSec = document.getElementById('p-sectors').value || 'X';
+                const pPol = document.getElementById('p-police').value || '0';
+                
+                result += `保安組報告（${pName}—${pStage}）：\n\n`;
+                result += `一、案情摘要：\n    ${pSum}\n\n`;
+                result += `二、勤務部署：\n    本(${tDate})日勤務由${pUnit}防處，分局長${pCmd}擔任現場指揮官，劃設${pSec}個分區，共使用警力${pPol}名。\n\n`;
+                result += `三、現場狀況：\n`;
+                
+                const sits = document.querySelectorAll('.sit-item');
+                sits.forEach((el, i) => {
+                    if(el.value) result += `    (${i+1}) ${el.value}\n`;
+                });
+                if(sits.length === 0 || !sits[0].value) result += `    (一)狀況平和，持續掌握中。\n`;
+
+                result += `\n本組持續掌握，遇況即時陳報。\n\n`;
+                result += `\t職  ${author}  敬陳`;
+            }
+
+            document.getElementById('preview').innerText = result;
+        }
+
+        function copyContent() {
+            const text = document.getElementById('preview').innerText;
+            const temp = document.createElement('textarea');
+            temp.value = text;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand('copy');
+            document.body.removeChild(temp);
+            
+            // 視覺回饋
+            const btn = event.target;
+            const originalText = "一鍵複製";
+            const btnEl = document.querySelector('button[onclick="copyContent()"]');
+            btnEl.innerText = "✅ 已複製";
+            btnEl.classList.replace('bg-blue-600', 'bg-green-600');
+            setTimeout(() => {
+                btnEl.innerText = originalText;
+                btnEl.classList.replace('bg-green-600', 'bg-blue-600');
+            }, 2000);
+        }
+    </script>
+</body>
+</html>
